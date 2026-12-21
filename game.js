@@ -453,6 +453,63 @@
     ctx.restore();
   }
 
+  // ---------- Starfield ----------
+  const stars = [];
+  const STAR_LAYERS = [
+    { speed: 14, size: 0.7, alpha: 0.35 },
+    { speed: 30, size: 1.0, alpha: 0.55 },
+    { speed: 58, size: 1.5, alpha: 0.8 },
+  ];
+
+  for (let i = 0; i < 110; i++) {
+    stars.push({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      layer: Math.floor(Math.random() * STAR_LAYERS.length),
+      twinkle: Math.random() * Math.PI * 2,
+    });
+  }
+
+  const nebulaA = (() => {
+    const g = ctx.createRadialGradient(W * 0.22, H * 0.08, 0, W * 0.22, H * 0.08, W * 0.5);
+    g.addColorStop(0, 'rgba(122, 92, 255, 0.12)');
+    g.addColorStop(1, 'rgba(122, 92, 255, 0)');
+    return g;
+  })();
+
+  const nebulaB = (() => {
+    const g = ctx.createRadialGradient(W * 0.82, H * 0.72, 0, W * 0.82, H * 0.72, W * 0.44);
+    g.addColorStop(0, 'rgba(255, 45, 149, 0.08)');
+    g.addColorStop(1, 'rgba(255, 45, 149, 0)');
+    return g;
+  })();
+
+  function updateStars(dt) {
+    for (const s of stars) {
+      s.y += STAR_LAYERS[s.layer].speed * dt;
+      if (s.y > H + 4) {
+        s.y = -4;
+        s.x = Math.random() * W;
+      }
+    }
+  }
+
+  function drawStars(now) {
+    ctx.fillStyle = nebulaA;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = nebulaB;
+    ctx.fillRect(0, 0, W, H);
+
+    for (const s of stars) {
+      const l = STAR_LAYERS[s.layer];
+      const a = l.alpha * (0.65 + 0.35 * Math.sin(now * 2 + s.twinkle));
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.fillStyle = s.layer === 2 ? '#bfefff' : '#8ea6c8';
+      ctx.fillRect(s.x, s.y, l.size, l.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // ---------- Juice: screen shake & hit flash ----------
   let shake = 0;
   let flash = 0;
@@ -470,6 +527,7 @@
   function update(dt) {
     time += dt;
     updateJuice(dt);
+    updateStars(dt);
     if (running) {
       updateDifficulty(dt);
       updateScore(dt);
@@ -489,6 +547,7 @@
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
     }
 
+    drawStars(time);
     drawAsteroids();
     drawOrbs(time);
     drawParticles();

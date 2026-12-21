@@ -49,19 +49,139 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- Input ----------
+  const keys = new Set();
+
+  window.addEventListener('keydown', (e) => {
+    const k = e.key.toLowerCase();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    keys.add(k);
+  });
+
+  window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  // ---------- Player ----------
+  const player = {
+    x: W / 2,
+    y: H - 110,
+    vx: 0,
+    vy: 0,
+    r: 12,
+    tilt: 0,
+    thrust: 0,
+  };
+
+  const MAX_SPEED = 520;
+  const ACCEL = 2800;
+  const DRAG = 7.5;
+
+  function updatePlayer(dt) {
+    let ax = 0;
+    let ay = 0;
+    if (keys.has('arrowleft') || keys.has('a')) ax -= 1;
+    if (keys.has('arrowright') || keys.has('d')) ax += 1;
+    if (keys.has('arrowup') || keys.has('w')) ay -= 1;
+    if (keys.has('arrowdown') || keys.has('s')) ay += 1;
+
+    if (ax !== 0 && ay !== 0) {
+      ax *= Math.SQRT1_2;
+      ay *= Math.SQRT1_2;
+    }
+
+    player.vx += ax * ACCEL * dt;
+    player.vy += ay * ACCEL * dt;
+
+    const drag = Math.exp(-DRAG * dt);
+    player.vx *= drag;
+    player.vy *= drag;
+
+    const speed = Math.hypot(player.vx, player.vy);
+    if (speed > MAX_SPEED) {
+      player.vx = (player.vx / speed) * MAX_SPEED;
+      player.vy = (player.vy / speed) * MAX_SPEED;
+    }
+
+    player.x += player.vx * dt;
+    player.y += player.vy * dt;
+
+    const marginX = 22;
+    const minY = H * 0.34;
+    const maxY = H - 24;
+    if (player.x < marginX) {
+      player.x = marginX;
+      player.vx = Math.max(0, player.vx);
+    }
+    if (player.x > W - marginX) {
+      player.x = W - marginX;
+      player.vx = Math.min(0, player.vx);
+    }
+    if (player.y < minY) {
+      player.y = minY;
+      player.vy = Math.max(0, player.vy);
+    }
+    if (player.y > maxY) {
+      player.y = maxY;
+      player.vy = Math.min(0, player.vy);
+    }
+
+    const active = ax !== 0 || ay !== 0;
+    player.tilt += ((player.vx / MAX_SPEED) * 0.45 - player.tilt) * Math.min(1, dt * 12);
+    player.thrust += ((active ? 1 : 0.15) - player.thrust) * Math.min(1, dt * 10);
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.tilt);
+
+    // engine flame
+    const flame = 10 + player.thrust * 10 + Math.random() * 6;
+    ctx.beginPath();
+    ctx.moveTo(-5, 10);
+    ctx.lineTo(0, 10 + flame);
+    ctx.lineTo(5, 10);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 120, 60, 0.85)';
+    ctx.shadowColor = '#ff7a3c';
+    ctx.shadowBlur = 16;
+    ctx.fill();
+
+    // hull
+    ctx.beginPath();
+    ctx.moveTo(0, -18);
+    ctx.lineTo(11, 12);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-11, 12);
+    ctx.closePath();
+    const hull = ctx.createLinearGradient(0, -18, 0, 12);
+    hull.addColorStop(0, '#d8fbff');
+    hull.addColorStop(0.45, '#00f0ff');
+    hull.addColorStop(1, '#0a7ea8');
+    ctx.fillStyle = hull;
+    ctx.shadowColor = '#00f0ff';
+    ctx.shadowBlur = 22;
+    ctx.fill();
+
+    // cockpit
+    ctx.beginPath();
+    ctx.ellipse(0, -4, 3, 6, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#04121a';
+    ctx.shadowBlur = 0;
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   function update(dt) {
-    // systems get wired up here as the game grows
+    updatePlayer(dt);
   }
 
   function render() {
     ctx.fillStyle = '#05050f';
     ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = '#00f0ff';
-    ctx.font = `700 34px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('VOID RUNNER', W / 2, H / 2);
+    drawPlayer();
   }
 
   requestAnimationFrame(frame);

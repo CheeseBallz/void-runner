@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="VOID RUNNER — a neon endless-dodger built with Canvas 2D. No dependencies, no build step." />
+  <meta name="theme-color" content="#05050f" />
+  <title>VOID RUNNER — neon endless dodger</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main id="stage">
+    <canvas id="game" role="img" aria-label="VOID RUNNER game canvas"></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+  </main>
+  <footer>
+    <span class="brand">Void Runner</span>
+    <span class="hint">arrows / wasd to fly &middot; p to pause &middot; m to mute</span>
+  </footer>
+  <script src="game.js"></script>
+</body>
+</html>

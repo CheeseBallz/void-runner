@@ -223,6 +223,7 @@
       if (Math.hypot(dx, dy) < a.r * 0.82 + player.r) {
         running = false;
         best = Math.max(best, Math.floor(score));
+        spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
       }
     }
   }
@@ -350,6 +351,7 @@
         combo = Math.min(5, combo + 1);
         comboTimer = 4;
         score += 45 * combo;
+        spawnBurst(o.x, o.y, 'rgba(0, 240, 255, 0.9)', 14, 260, 0.6, 2.5);
       }
     }
   }
@@ -376,14 +378,88 @@
     ctx.restore();
   }
 
+  // ---------- Particles ----------
+  const particles = [];
+  let thrustAccum = 0;
+
+  function spawnBurst(x, y, color, count, speed, life = 0.7, size = 3) {
+    if (particles.length > 600) particles.splice(0, particles.length - 600);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = speed * (0.25 + Math.random() * 0.75);
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        life: life * (0.5 + Math.random() * 0.5),
+        maxLife: life,
+        size: size * (0.5 + Math.random()),
+        color,
+        drag: 2.2,
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    if (running) {
+      thrustAccum += dt;
+      const interval = 0.018;
+      while (thrustAccum > interval) {
+        thrustAccum -= interval;
+        particles.push({
+          x: player.x + (Math.random() - 0.5) * 8,
+          y: player.y + 12,
+          vx: (Math.random() - 0.5) * 30 - player.vx * 0.15,
+          vy: 120 + Math.random() * 80,
+          life: 0.35,
+          maxLife: 0.35,
+          size: 2 + Math.random() * 2,
+          color: 'rgba(255, 140, 70, 0.9)',
+          drag: 1.5,
+        });
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      const d = Math.exp(-p.drag * dt);
+      p.vx *= d;
+      p.vy *= d;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  function drawParticles() {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of particles) {
+      const t = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = t;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * t + 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function update(dt) {
     time += dt;
-    if (!running) return;
-    updateDifficulty(dt);
-    updateScore(dt);
-    updatePlayer(dt);
-    updateAsteroids(dt);
-    updateOrbs(dt, time);
+    if (running) {
+      updateDifficulty(dt);
+      updateScore(dt);
+      updatePlayer(dt);
+      updateAsteroids(dt);
+      updateOrbs(dt, time);
+    }
+    updateParticles(dt);
   }
 
   function render() {
@@ -392,7 +468,8 @@
 
     drawAsteroids();
     drawOrbs(time);
-    drawPlayer();
+    drawParticles();
+    if (running) drawPlayer();
     drawHud();
 
     if (!running) {

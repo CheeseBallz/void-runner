@@ -132,6 +132,7 @@
 
   function drawPlayer() {
     ctx.save();
+    ctx.globalAlpha = invuln > 0 && Math.floor(time * 14) % 2 === 0 ? 0.35 : 1;
     ctx.translate(player.x, player.y);
     ctx.rotate(player.tilt);
 
@@ -170,6 +171,18 @@
     ctx.shadowBlur = 0;
     ctx.fill();
 
+    // shield bubble
+    if (shield) {
+      const pulse = 1 + Math.sin(time * 6) * 0.06;
+      ctx.beginPath();
+      ctx.arc(0, 0, 27 * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0, 240, 255, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
@@ -201,6 +214,7 @@
   }
 
   function updateAsteroids(dt) {
+    dt *= timeScale; // slow-mo affects the whole asteroid field
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnAsteroid();
@@ -221,6 +235,17 @@
       const dx = a.x - player.x;
       const dy = a.y - player.y;
       if (Math.hypot(dx, dy) < a.r * 0.82 + player.r) {
+        if (invuln > 0) continue;
+        if (shield) {
+          shield = false;
+          invuln = 1.1;
+          asteroids.splice(i, 1);
+          spawnBurst(a.x, a.y, 'rgba(0, 240, 255, 0.95)', 34, 380, 0.9, 3);
+          spawnBurst(player.x, player.y, 'rgba(216, 251, 255, 0.9)', 18, 260, 0.6, 2.5);
+          addShake(11);
+          flash = 0.55;
+          continue;
+        }
         running = false;
         best = Math.max(best, Math.floor(score));
         spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
@@ -302,6 +327,32 @@
       ctx.fillRect(24, 92, 64 * (comboTimer / 4), 3);
     }
 
+    // powerup indicators, bottom-center
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.font = `700 12px ${FONT}`;
+    let hudY = H - 18;
+
+    if (slowmoTimer > 0) {
+      ctx.fillStyle = '#ff2d95';
+      ctx.shadowColor = 'rgba(255, 45, 149, 0.9)';
+      ctx.shadowBlur = 10;
+      ctx.fillText('SLOW-MO', W / 2, hudY);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255, 45, 149, 0.25)';
+      ctx.fillRect(W / 2 - 40, hudY - 18, 80, 3);
+      ctx.fillStyle = '#ff2d95';
+      ctx.fillRect(W / 2 - 40, hudY - 18, 80 * Math.min(1, slowmoTimer / 5), 3);
+      hudY -= 30;
+    }
+
+    if (shield) {
+      ctx.fillStyle = '#00f0ff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+      ctx.shadowBlur = 10;
+      ctx.fillText('SHIELD', W / 2, hudY);
+    }
+
     ctx.restore();
   }
 
@@ -327,7 +378,9 @@
   }
 
   function updateOrbs(dt, now) {
-    orbTimer -= dt;
+    const wdt = dt * timeScale; // world time (slow-mo aware)
+
+    orbTimer -= wdt;
     if (orbTimer <= 0) {
       spawnOrb();
       orbTimer = 2.4 + Math.random() * 1.8;
@@ -338,7 +391,7 @@
 
     for (let i = orbs.length - 1; i >= 0; i--) {
       const o = orbs[i];
-      o.y += o.vy * dt;
+      o.y += o.vy * wdt;
       o.x = o.baseX + Math.sin(now * 2.2 + o.phase) * 26;
 
       if (o.y - o.r > H + 20) {
@@ -510,6 +563,106 @@
     ctx.globalAlpha = 1;
   }
 
+  // ---------- Powerups ----------
+  const powerups = [];
+  let powerupTimer = 8;
+  let slowmoTimer = 0;
+  let timeScale = 1;
+  let shield = false;
+  let invuln = 0;
+
+  function spawnPowerup() {
+    const type = Math.random() < 0.5 ? 'shield' : 'slowmo';
+    powerups.push({
+      x: 90 + Math.random() * (W - 180),
+      y: -24,
+      r: 15,
+      vy: 70,
+      rot: Math.random() * Math.PI,
+      type,
+    });
+  }
+
+  function collectPowerup(p) {
+    if (p.type === 'shield') {
+      if (shield) score += 120;
+      shield = true;
+      spawnBurst(p.x, p.y, 'rgba(0, 240, 255, 0.95)', 24, 320, 0.8, 3);
+      addShake(3);
+    } else {
+      slowmoTimer = Math.min(6, slowmoTimer + 5);
+      spawnBurst(p.x, p.y, 'rgba(255, 45, 149, 0.95)', 24, 320, 0.8, 3);
+      addShake(3);
+    }
+  }
+
+  function updatePowerups(dt) {
+    const wdt = dt * timeScale; // world time (slow-mo aware)
+
+    powerupTimer -= wdt;
+    if (powerupTimer <= 0) {
+      spawnPowerup();
+      powerupTimer = 11 + Math.random() * 7;
+    }
+
+    slowmoTimer = Math.max(0, slowmoTimer - dt);
+    const targetScale = slowmoTimer > 0 ? 0.45 : 1;
+    timeScale += (targetScale - timeScale) * Math.min(1, dt * 5);
+    invuln = Math.max(0, invuln - dt);
+
+    for (let i = powerups.length - 1; i >= 0; i--) {
+      const p = powerups[i];
+      p.y += p.vy * wdt;
+      p.rot += wdt * 1.4;
+
+      if (p.y - p.r > H + 20) {
+        powerups.splice(i, 1);
+        continue;
+      }
+
+      if (Math.hypot(p.x - player.x, p.y - player.y) < p.r + player.r + 8) {
+        powerups.splice(i, 1);
+        collectPowerup(p);
+      }
+    }
+  }
+
+  function drawPowerups() {
+    for (const p of powerups) {
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.beginPath();
+      if (p.type === 'shield') {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const x = Math.cos(a) * p.r;
+          const y = Math.sin(a) * p.r;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = '#00f0ff';
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.12)';
+        ctx.shadowColor = '#00f0ff';
+      } else {
+        ctx.moveTo(0, -p.r);
+        ctx.lineTo(p.r, 0);
+        ctx.lineTo(0, p.r);
+        ctx.lineTo(-p.r, 0);
+        ctx.closePath();
+        ctx.strokeStyle = '#ff2d95';
+        ctx.fillStyle = 'rgba(255, 45, 149, 0.14)';
+        ctx.shadowColor = '#ff2d95';
+      }
+      ctx.lineWidth = 2;
+      ctx.shadowBlur = 16;
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   // ---------- Juice: screen shake & hit flash ----------
   let shake = 0;
   let flash = 0;
@@ -534,6 +687,7 @@
       updatePlayer(dt);
       updateAsteroids(dt);
       updateOrbs(dt, time);
+      updatePowerups(dt);
     }
     updateParticles(dt);
   }
@@ -550,6 +704,7 @@
     drawStars(time);
     drawAsteroids();
     drawOrbs(time);
+    drawPowerups();
     drawParticles();
     if (running) drawPlayer();
 

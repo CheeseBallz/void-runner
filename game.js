@@ -173,15 +173,111 @@
     ctx.restore();
   }
 
+  // ---------- Asteroids ----------
+  const asteroids = [];
+  let spawnTimer = 1.4;
+  let running = true;
+
+  function spawnAsteroid() {
+    const r = 14 + Math.random() * 26;
+    const verts = 8 + Math.floor(Math.random() * 5);
+    const shape = [];
+    for (let i = 0; i < verts; i++) {
+      const a = (i / verts) * Math.PI * 2;
+      const rr = r * (0.72 + Math.random() * 0.4);
+      shape.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+    }
+
+    asteroids.push({
+      x: r + Math.random() * (W - r * 2),
+      y: -r - 10,
+      r,
+      vy: 95 + Math.random() * 90,
+      vx: (Math.random() - 0.5) * 30,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 1.8,
+      shape,
+    });
+  }
+
+  function updateAsteroids(dt) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnAsteroid();
+      spawnTimer = 0.9 + Math.random() * 0.9;
+    }
+
+    for (let i = asteroids.length - 1; i >= 0; i--) {
+      const a = asteroids[i];
+      a.y += a.vy * dt;
+      a.x += a.vx * dt;
+      a.rot += a.vr * dt;
+
+      if (a.y - a.r > H + 30) {
+        asteroids.splice(i, 1);
+        continue;
+      }
+
+      const dx = a.x - player.x;
+      const dy = a.y - player.y;
+      if (Math.hypot(dx, dy) < a.r * 0.82 + player.r) {
+        running = false;
+      }
+    }
+  }
+
+  function drawAsteroids() {
+    for (const a of asteroids) {
+      ctx.save();
+      ctx.translate(a.x, a.y);
+      ctx.rotate(a.rot);
+
+      ctx.beginPath();
+      a.shape.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.closePath();
+
+      ctx.fillStyle = 'rgba(24, 14, 46, 0.92)';
+      ctx.strokeStyle = 'rgba(255, 45, 149, 0.9)';
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = 'rgba(255, 45, 149, 0.8)';
+      ctx.shadowBlur = 14;
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   function update(dt) {
+    if (!running) return;
     updatePlayer(dt);
+    updateAsteroids(dt);
   }
 
   function render() {
     ctx.fillStyle = '#05050f';
     ctx.fillRect(0, 0, W, H);
 
+    drawAsteroids();
     drawPlayer();
+
+    if (!running) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 5, 15, 0.7)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ff2d95';
+      ctx.font = `800 44px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(255, 45, 149, 0.8)';
+      ctx.shadowBlur = 24;
+      ctx.fillText('SIGNAL LOST', W / 2, H / 2 - 12);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(232, 246, 255, 0.6)';
+      ctx.font = `500 14px ${FONT}`;
+      ctx.fillText('REFRESH TO RETRY', W / 2, H / 2 + 34);
+      ctx.restore();
+    }
   }
 
   requestAnimationFrame(frame);

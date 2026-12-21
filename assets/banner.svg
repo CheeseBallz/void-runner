@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" role="img" aria-label="VOID RUNNER — an endless neon dodger">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#070716"/>
+      <stop offset="1" stop-color="#0d0619"/>
+    </linearGradient>
+    <radialGradient id="nebA" cx="0.18" cy="0.05" r="0.65">
+      <stop offset="0" stop-color="#7a5cff" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#7a5cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebB" cx="0.86" cy="1" r="0.6">
+      <stop offset="0" stop-color="#ff2d95" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#ff2d95" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#00f0ff"/>
+      <stop offset="0.48" stop-color="#e8f6ff"/>
+      <stop offset="1" stop-color="#ff2d95"/>
+    </linearGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8fbff"/>
+      <stop offset="0.5" stop-color="#00f0ff"/>
+      <stop offset="1" stop-color="#0a7ea8"/>
+    </linearGradient>
+    <linearGradient id="gridFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a5cff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#7a5cff" stop-opacity="0.05"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="7" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowSoft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="frame">
+      <rect width="1280" height="340" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="340" fill="url(#bg)"/>
+    <rect width="1280" height="340" fill="url(#nebA)"/>
+    <rect width="1280" height="340" fill="url(#nebB)"/>
+
+    <!-- stars -->
+    <g fill="#cfe7ff">
+      <circle cx="64" cy="42" r="1.4" opacity="0.7"/>
+      <circle cx="132" cy="196" r="1" opacity="0.45"/>
+      <circle cx="210" cy="72" r="1.6" opacity="0.6"/>
+      <circle cx="286" cy="164" r="1.1" opacity="0.5"/>
+      <circle cx="348" cy="44" r="1.2" opacity="0.55"/>
+      <circle cx="412" cy="112" r="0.9" opacity="0.4"/>
+      <circle cx="472" cy="62" r="1.3" opacity="0.6"/>
+      <circle cx="530" cy="176" r="1" opacity="0.4"/>
+      <circle cx="764" cy="58" r="1.2" opacity="0.55"/>
+      <circle cx="822" cy="128" r="0.9" opacity="0.4"/>
+      <circle cx="884" cy="42" r="1.4" opacity="0.65"/>
+      <circle cx="944" cy="172" r="1.1" opacity="0.45"/>
+      <circle cx="1002" cy="60" r="0.9" opacity="0.4"/>
+      <circle cx="1136" cy="44" r="1.3" opacity="0.6"/>
+      <circle cx="1188" cy="150" r="1" opacity="0.45"/>
+      <circle cx="1236" cy="88" r="1.5" opacity="0.6"/>
+      <circle cx="96" cy="272" r="1" opacity="0.35"/>
+      <circle cx="242" cy="252" r="1.2" opacity="0.4"/>
+      <circle cx="1164" cy="246" r="1.1" opacity="0.4"/>
+      <circle cx="1232" cy="296" r="1" opacity="0.35"/>
+      <circle cx="1016" cy="120" r="1.4" opacity="0.55"/>
+      <circle cx="756" cy="206" r="1" opacity="0.4"/>
+      <circle cx="316" cy="108" r="0.9" opacity="0.4"/>
+    </g>
+
+    <!-- synthwave grid -->
+    <g stroke="url(#gridFade)" stroke-width="1.2" fill="none">
+      <line x1="0" y1="262" x2="1280" y2="262"/>
+      <line x1="0" y1="276" x2="1280" y2="276"/>
+      <line x1="0" y1="296" x2="1280" y2="296"/>
+      <line x1="0" y1="322" x2="1280" y2="322"/>
+      <line x1="640" y1="262" x2="640" y2="340"/>
+      <line x1="560" y1="262" x2="420" y2="340"/>
+      <line x1="720" y1="262" x2="860" y2="340"/>
+      <line x1="480" y1="262" x2="200" y2="340"/>
+      <line x1="800" y1="262" x2="1080" y2="340"/>
+      <line x1="400" y1="262" x2="-20" y2="340"/>
+      <line x1="880" y1="262" x2="1300" y2="340"/>
+    </g>
+
+    <!-- decorative asteroids -->
+    <g fill="none" stroke="#ff2d95" stroke-width="2" opacity="0.85" filter="url(#glowSoft)">
+      <polygon points="150,120 172,108 194,118 198,142 176,156 152,146" fill="#170c2e"/>
+      <polygon points="1076,84 1096,74 1114,86 1112,108 1092,116 1074,104" fill="#170c2e"/>
+      <polygon points="1010,206 1024,198 1040,206 1038,222 1022,228 1008,218" fill="#170c2e"/>
+    </g>
+
+    <!-- slow-mo diamond -->
+    <g transform="translate(238 220) rotate(18)" filter="url(#glowSoft)">
+      <polygon points="0,-15 15,0 0,15 -15,0" fill="#2a0a1f" stroke="#ff2d95" stroke-width="2.4"/>
+    </g>
+
+    <!-- ship -->
+    <g transform="translate(640 266)">
+      <polygon points="-7,10 0,34 7,10" fill="#ff8a3c" opacity="0.9" filter="url(#glowSoft)"/>
+      <polygon points="-4,10 0,22 4,10" fill="#ffe3a3" opacity="0.95"/>
+      <polygon points="0,-24 16,16 0,8 -16,16" fill="url(#hull)" filter="url(#glow)"/>
+      <ellipse cx="0" cy="-5" rx="3.2" ry="7.5" fill="#04121a"/>
+    </g>
+
+    <!-- title -->
+    <text x="646" y="146" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="96" letter-spacing="12" fill="url(#title)" filter="url(#glow)">VOID RUNNER</text>
+
+    <g font-family="ui-monospace, 'Cascadia Mono', Consolas, 'Courier New', monospace" text-anchor="middle" fill="#e8f6ff">
+      <text x="640" y="192" font-size="15" letter-spacing="11" opacity="0.78">AN ENDLESS NEON DODGER</text>
+      <text x="640" y="220" font-size="11" letter-spacing="4" opacity="0.4">CANVAS 2D · ZERO DEPENDENCIES · ONE FILE</text>
+    </g>
+  </g>
+  <rect x="1" y="1" width="1278" height="338" rx="21" fill="none" stroke="#00f0ff" stroke-opacity="0.25"/>
+</svg>

@@ -261,7 +261,7 @@
   }
 
   function updateScore(dt) {
-    score += (16 + difficulty * 10) * dt;
+    score += (16 + difficulty * 10) * combo * dt;
   }
 
   function drawHud() {
@@ -284,15 +284,106 @@
     ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
     ctx.fillText(`BEST ${String(Math.floor(best)).padStart(6, '0')}`, W - 24, 22);
 
+    if (combo > 1) {
+      ctx.textAlign = 'left';
+      ctx.font = `800 20px ${FONT}`;
+      ctx.fillStyle = '#ff2d95';
+      ctx.shadowColor = 'rgba(255, 45, 149, 0.9)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(`x${combo}`, 24, 66);
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255, 45, 149, 0.25)';
+      ctx.fillRect(24, 92, 64, 3);
+      ctx.fillStyle = '#ff2d95';
+      ctx.fillRect(24, 92, 64 * (comboTimer / 4), 3);
+    }
+
+    ctx.restore();
+  }
+
+  // ---------- Energy orbs & combo ----------
+  const orbs = [];
+  let orbTimer = 2.2;
+  let combo = 1;
+  let comboTimer = 0;
+  let time = 0;
+  let runOrbs = 0;
+  let totalOrbs = 0;
+
+  function spawnOrb() {
+    const margin = 60;
+    orbs.push({
+      baseX: margin + Math.random() * (W - margin * 2),
+      x: 0,
+      y: -20,
+      r: 9,
+      vy: 85 + Math.random() * 50,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function updateOrbs(dt, now) {
+    orbTimer -= dt;
+    if (orbTimer <= 0) {
+      spawnOrb();
+      orbTimer = 2.4 + Math.random() * 1.8;
+    }
+
+    comboTimer = Math.max(0, comboTimer - dt);
+    if (comboTimer === 0) combo = 1;
+
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const o = orbs[i];
+      o.y += o.vy * dt;
+      o.x = o.baseX + Math.sin(now * 2.2 + o.phase) * 26;
+
+      if (o.y - o.r > H + 20) {
+        orbs.splice(i, 1);
+        continue;
+      }
+
+      if (Math.hypot(o.x - player.x, o.y - player.y) < o.r + player.r + 6) {
+        orbs.splice(i, 1);
+        runOrbs++;
+        totalOrbs++;
+        combo = Math.min(5, combo + 1);
+        comboTimer = 4;
+        score += 45 * combo;
+      }
+    }
+  }
+
+  function drawOrbs(now) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const o of orbs) {
+      const pulse = 1 + Math.sin(now * 5 + o.phase) * 0.15;
+      const glow = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 3 * pulse);
+      glow.addColorStop(0, 'rgba(0, 240, 255, 0.9)');
+      glow.addColorStop(0.35, 'rgba(0, 240, 255, 0.35)');
+      glow.addColorStop(1, 'rgba(0, 240, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r * 3 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#d8fbff';
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, o.r * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
   function update(dt) {
+    time += dt;
     if (!running) return;
     updateDifficulty(dt);
     updateScore(dt);
     updatePlayer(dt);
     updateAsteroids(dt);
+    updateOrbs(dt, time);
   }
 
   function render() {
@@ -300,6 +391,7 @@
     ctx.fillRect(0, 0, W, H);
 
     drawAsteroids();
+    drawOrbs(time);
     drawPlayer();
     drawHud();
 

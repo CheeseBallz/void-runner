@@ -224,6 +224,8 @@
         running = false;
         best = Math.max(best, Math.floor(score));
         spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
+        addShake(18);
+        flash = 1;
       }
     }
   }
@@ -352,6 +354,7 @@
         comboTimer = 4;
         score += 45 * combo;
         spawnBurst(o.x, o.y, 'rgba(0, 240, 255, 0.9)', 14, 260, 0.6, 2.5);
+        addShake(2.5);
       }
     }
   }
@@ -450,8 +453,23 @@
     ctx.restore();
   }
 
+  // ---------- Juice: screen shake & hit flash ----------
+  let shake = 0;
+  let flash = 0;
+
+  function addShake(amount) {
+    shake = Math.min(20, shake + amount);
+  }
+
+  function updateJuice(dt) {
+    shake *= Math.exp(-7 * dt);
+    if (shake < 0.15) shake = 0;
+    flash = Math.max(0, flash - dt * 2.4);
+  }
+
   function update(dt) {
     time += dt;
+    updateJuice(dt);
     if (running) {
       updateDifficulty(dt);
       updateScore(dt);
@@ -466,10 +484,23 @@
     ctx.fillStyle = '#05050f';
     ctx.fillRect(0, 0, W, H);
 
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
     drawAsteroids();
     drawOrbs(time);
     drawParticles();
     if (running) drawPlayer();
+
+    ctx.restore();
+
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(255, 60, 90, ${(flash * 0.4).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
     drawHud();
 
     if (!running) {

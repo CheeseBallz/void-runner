@@ -56,12 +56,48 @@
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
     ensureAudio();
-    if (k === 'm' && !e.repeat) toggleMute();
+    if (!e.repeat) {
+      if (k === 'm') toggleMute();
+      else handleKey(k);
+    }
     keys.add(k);
   });
 
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-  window.addEventListener('blur', () => keys.clear());
+  window.addEventListener('blur', () => {
+    keys.clear();
+    if (state === 'playing') state = 'paused';
+  });
+
+  // Pointer input — tap to launch, retry, or resume.
+  const pointer = { x: W / 2, y: H - 110 };
+
+  function pointerPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - r.left) / r.width) * W,
+      y: ((e.clientY - r.top) / r.height) * H,
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    const p = pointerPos(e);
+    pointer.x = p.x;
+    pointer.y = p.y;
+    ensureAudio();
+    if (state === 'menu' || state === 'gameover') {
+      startGame();
+    } else if (state === 'paused') {
+      state = 'playing';
+      sfx.click();
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && state === 'playing') state = 'paused';
+  });
 
   // ---------- Player ----------
   const player = {
@@ -191,7 +227,6 @@
   // ---------- Asteroids ----------
   const asteroids = [];
   let spawnTimer = 1.4;
-  let running = true;
 
   function spawnAsteroid() {
     const r = 14 + Math.random() * 26;
@@ -249,12 +284,8 @@
           sfx.shieldHit();
           continue;
         }
-        running = false;
-        best = Math.max(best, Math.floor(score));
-        spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
-        addShake(18);
-        flash = 1;
-        sfx.crash();
+        endGame();
+        break;
       }
     }
   }
@@ -463,7 +494,7 @@
   }
 
   function updateParticles(dt) {
-    if (running) {
+    if (state === 'playing') {
       thrustAccum += dt;
       const interval = 0.018;
       while (thrustAccum > interval) {
@@ -772,11 +803,86 @@
     toastTimer = Math.max(0, toastTimer - dt);
   }
 
+  // ---------- State machine: menu / playing / paused / gameover ----------
+  let state = 'menu';
+  let newBest = false;
+
+  function startGame() {
+    asteroids.length = 0;
+    orbs.length = 0;
+    powerups.length = 0;
+    particles.length = 0;
+
+    score = 0;
+    elapsed = 0;
+    difficulty = 0;
+    combo = 1;
+    comboTimer = 0;
+    runOrbs = 0;
+    shield = false;
+    invuln = 0;
+    slowmoTimer = 0;
+    timeScale = 1;
+    spawnTimer = 1.1;
+    orbTimer = 2.2;
+    powerupTimer = 8;
+    thrustAccum = 0;
+    newBest = false;
+
+    player.x = W / 2;
+    player.y = H - 110;
+    player.vx = 0;
+    player.vy = 0;
+    player.tilt = 0;
+    player.thrust = 0.15;
+
+    state = 'playing';
+    sfx.start();
+  }
+
+  function endGame() {
+    state = 'gameover';
+    score = Math.floor(score);
+    newBest = score > Math.floor(best);
+    if (newBest) best = score;
+
+    spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
+    spawnBurst(player.x, player.y, 'rgba(255, 200, 120, 0.9)', 24, 260, 0.8, 3);
+    addShake(18);
+    flash = 1;
+    sfx.crash();
+  }
+
+  function handleKey(k) {
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'm'].includes(k)) return;
+
+    if (k === 'p' || k === 'escape') {
+      if (state === 'playing') {
+        state = 'paused';
+        sfx.click();
+      } else if (state === 'paused') {
+        state = 'playing';
+        sfx.click();
+      }
+      return;
+    }
+
+    if (k === 'enter' || k === ' ') {
+      if (state === 'menu' || state === 'gameover') {
+        startGame();
+      } else if (state === 'paused') {
+        state = 'playing';
+        sfx.click();
+      }
+    }
+  }
+
   function update(dt) {
     time += dt;
     updateJuice(dt);
-    updateStars(dt);
-    if (running) {
+    if (state !== 'paused') updateStars(dt);
+
+    if (state === 'playing') {
       updateDifficulty(dt);
       updateScore(dt);
       updatePlayer(dt);
@@ -784,7 +890,7 @@
       updateOrbs(dt, time);
       updatePowerups(dt);
     }
-    updateParticles(dt);
+    if (state !== 'paused') updateParticles(dt);
   }
 
   function render() {
@@ -801,7 +907,7 @@
     drawOrbs(time);
     drawPowerups();
     drawParticles();
-    if (running) drawPlayer();
+    if (state !== 'gameover') drawPlayer();
 
     ctx.restore();
 
@@ -823,25 +929,111 @@
       ctx.restore();
     }
 
-    drawHud();
+    if (state === 'playing' || state === 'paused') drawHud();
+    drawOverlay();
+  }
 
-    if (!running) {
+  function drawOverlay() {
+    if (state === 'playing') return;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(5, 5, 15, 0.68)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (state === 'menu') {
+      const grad = ctx.createLinearGradient(W / 2 - 260, 0, W / 2 + 260, 0);
+      grad.addColorStop(0, '#00f0ff');
+      grad.addColorStop(0.5, '#d8fbff');
+      grad.addColorStop(1, '#ff2d95');
+
       ctx.save();
-      ctx.fillStyle = 'rgba(5, 5, 15, 0.7)';
-      ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ff2d95';
-      ctx.font = `800 44px ${FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(255, 45, 149, 0.8)';
-      ctx.shadowBlur = 24;
-      ctx.fillText('SIGNAL LOST', W / 2, H / 2 - 12);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(232, 246, 255, 0.6)';
-      ctx.font = `500 14px ${FONT}`;
-      ctx.fillText('REFRESH TO RETRY', W / 2, H / 2 + 34);
+      ctx.font = `800 76px ${FONT}`;
+      ctx.letterSpacing = '8px';
+      ctx.fillStyle = grad;
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.75)';
+      ctx.shadowBlur = 34;
+      ctx.fillText('VOID RUNNER', W / 2 + 4, H * 0.3);
       ctx.restore();
+
+      ctx.save();
+      ctx.font = `600 13px ${FONT}`;
+      ctx.letterSpacing = '5px';
+      ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
+      ctx.fillText('AN ENDLESS NEON DODGER', W / 2 + 2, H * 0.3 + 64);
+      ctx.restore();
+
+      const blink = 0.55 + 0.45 * Math.sin(time * 4);
+      ctx.globalAlpha = blink;
+      ctx.font = `700 18px ${FONT}`;
+      ctx.fillStyle = '#d8fbff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.9)';
+      ctx.shadowBlur = 16;
+      ctx.fillText('PRESS ENTER OR TAP TO LAUNCH', W / 2, H * 0.58);
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+
+      ctx.font = `600 14px ${FONT}`;
+      ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
+      ctx.fillText(`BEST ${String(Math.floor(best)).padStart(6, '0')}`, W / 2, H * 0.58 + 44);
+
+      ctx.font = `500 12px ${FONT}`;
+      ctx.fillStyle = 'rgba(91, 107, 134, 0.95)';
+      ctx.fillText('ARROWS / WASD  FLY     P  PAUSE     M  MUTE', W / 2, H - 40);
+    } else if (state === 'gameover') {
+      ctx.font = `800 46px ${FONT}`;
+      ctx.fillStyle = '#ff2d95';
+      ctx.shadowColor = 'rgba(255, 45, 149, 0.85)';
+      ctx.shadowBlur = 26;
+      ctx.fillText('SIGNAL LOST', W / 2, H * 0.28);
+      ctx.shadowBlur = 0;
+
+      ctx.font = `600 12px ${FONT}`;
+      ctx.fillStyle = 'rgba(91, 107, 134, 0.95)';
+      ctx.fillText('SCORE', W / 2, H * 0.28 + 54);
+
+      ctx.font = `800 64px ${FONT}`;
+      ctx.fillStyle = '#e8f6ff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.8)';
+      ctx.shadowBlur = 22;
+      ctx.fillText(String(Math.floor(score)).padStart(6, '0'), W / 2, H * 0.28 + 108);
+      ctx.shadowBlur = 0;
+
+      ctx.font = `600 13px ${FONT}`;
+      ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
+      ctx.fillText(`BEST ${String(Math.floor(best)).padStart(6, '0')}`, W / 2, H * 0.28 + 158);
+
+      if (newBest) {
+        ctx.font = `800 14px ${FONT}`;
+        ctx.fillStyle = '#ffd166';
+        ctx.shadowColor = 'rgba(255, 209, 102, 0.9)';
+        ctx.shadowBlur = 14;
+        ctx.fillText('★ NEW BEST ★', W / 2, H * 0.28 + 188);
+        ctx.shadowBlur = 0;
+      }
+
+      const blink = 0.55 + 0.45 * Math.sin(time * 4);
+      ctx.globalAlpha = blink;
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillStyle = '#d8fbff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.8)';
+      ctx.shadowBlur = 12;
+      ctx.fillText('ENTER OR TAP TO RETRY', W / 2, H * 0.8);
+    } else if (state === 'paused') {
+      ctx.font = `800 48px ${FONT}`;
+      ctx.fillStyle = '#e8f6ff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.8)';
+      ctx.shadowBlur = 24;
+      ctx.fillText('PAUSED', W / 2, H * 0.42);
+      ctx.shadowBlur = 0;
+
+      ctx.font = `600 14px ${FONT}`;
+      ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
+      ctx.fillText('PRESS P OR TAP TO RESUME', W / 2, H * 0.42 + 50);
     }
+
+    ctx.restore();
   }
 
   requestAnimationFrame(frame);

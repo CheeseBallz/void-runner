@@ -55,6 +55,8 @@
   window.addEventListener('keydown', (e) => {
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
+    ensureAudio();
+    if (k === 'm' && !e.repeat) toggleMute();
     keys.add(k);
   });
 
@@ -244,6 +246,7 @@
           spawnBurst(player.x, player.y, 'rgba(216, 251, 255, 0.9)', 18, 260, 0.6, 2.5);
           addShake(11);
           flash = 0.55;
+          sfx.shieldHit();
           continue;
         }
         running = false;
@@ -251,6 +254,7 @@
         spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
         addShake(18);
         flash = 1;
+        sfx.crash();
       }
     }
   }
@@ -408,6 +412,7 @@
         score += 45 * combo;
         spawnBurst(o.x, o.y, 'rgba(0, 240, 255, 0.9)', 14, 260, 0.6, 2.5);
         addShake(2.5);
+        sfx.pickup();
       }
     }
   }
@@ -589,10 +594,12 @@
       shield = true;
       spawnBurst(p.x, p.y, 'rgba(0, 240, 255, 0.95)', 24, 320, 0.8, 3);
       addShake(3);
+      sfx.power();
     } else {
       slowmoTimer = Math.min(6, slowmoTimer + 5);
       spawnBurst(p.x, p.y, 'rgba(255, 45, 149, 0.95)', 24, 320, 0.8, 3);
       addShake(3);
+      sfx.power();
     }
   }
 
@@ -663,6 +670,93 @@
     }
   }
 
+  // ---------- Audio (procedural, WebAudio) ----------
+  const audio = { ctx: null, muted: false };
+
+  function ensureAudio() {
+    if (!audio.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio.ctx = new AC();
+    }
+    if (audio.ctx.state === 'suspended') audio.ctx.resume();
+  }
+
+  function tone(freq, to, dur, type = 'sine', vol = 0.08, delay = 0) {
+    const ac = audio.ctx;
+    if (!ac || audio.muted) return;
+    const t0 = ac.currentTime + delay;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    gain.gain.setValueAtTime(vol, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  }
+
+  function noiseBurst(dur = 0.4, vol = 0.15) {
+    const ac = audio.ctx;
+    if (!ac || audio.muted) return;
+    const len = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ac.createBufferSource();
+    src.buffer = buf;
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, ac.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(90, ac.currentTime + dur);
+    const gain = ac.createGain();
+    gain.gain.setValueAtTime(vol, ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    src.connect(filter).connect(gain).connect(ac.destination);
+    src.start();
+  }
+
+  const sfx = {
+    pickup() {
+      tone(720, 1080, 0.09, 'triangle', 0.07);
+    },
+    power() {
+      tone(420, 840, 0.16, 'sawtooth', 0.045);
+      tone(840, 1260, 0.18, 'triangle', 0.04, 0.07);
+    },
+    shieldHit() {
+      tone(320, 90, 0.28, 'square', 0.08);
+      noiseBurst(0.2, 0.08);
+    },
+    crash() {
+      noiseBurst(0.7, 0.2);
+      tone(180, 40, 0.65, 'sawtooth', 0.11);
+    },
+    click() {
+      tone(520, 520, 0.05, 'square', 0.035);
+    },
+    start() {
+      tone(330, 660, 0.14, 'triangle', 0.055);
+      tone(660, 990, 0.16, 'triangle', 0.045, 0.1);
+    },
+  };
+
+  function toggleMute() {
+    audio.muted = !audio.muted;
+    toast(audio.muted ? 'SOUND OFF' : 'SOUND ON');
+  }
+
+  // transient message shown at the top of the screen
+  let toastText = '';
+  let toastTimer = 0;
+
+  function toast(text) {
+    toastText = text;
+    toastTimer = 1.6;
+  }
+
   // ---------- Juice: screen shake & hit flash ----------
   let shake = 0;
   let flash = 0;
@@ -675,6 +769,7 @@
     shake *= Math.exp(-7 * dt);
     if (shake < 0.15) shake = 0;
     flash = Math.max(0, flash - dt * 2.4);
+    toastTimer = Math.max(0, toastTimer - dt);
   }
 
   function update(dt) {
@@ -713,6 +808,19 @@
     if (flash > 0) {
       ctx.fillStyle = `rgba(255, 60, 90, ${(flash * 0.4).toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    if (toastTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, toastTimer * 2.5);
+      ctx.font = `700 13px ${FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#e8f6ff';
+      ctx.shadowColor = 'rgba(0, 240, 255, 0.8)';
+      ctx.shadowBlur = 12;
+      ctx.fillText(toastText, W / 2, 28);
+      ctx.restore();
     }
 
     drawHud();

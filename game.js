@@ -66,11 +66,12 @@
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => {
     keys.clear();
+    pointer.active = false;
     if (state === 'playing') state = 'paused';
   });
 
-  // Pointer input — tap to launch, retry, or resume.
-  const pointer = { x: W / 2, y: H - 110 };
+  // Pointer input — tap to launch / retry / resume, drag to fly.
+  const pointer = { x: W / 2, y: H - 110, dx: 0, dy: 0, active: false };
 
   function pointerPos(e) {
     const r = canvas.getBoundingClientRect();
@@ -85,14 +86,46 @@
     pointer.x = p.x;
     pointer.y = p.y;
     ensureAudio();
+
     if (state === 'menu' || state === 'gameover') {
       startGame();
-    } else if (state === 'paused') {
+      return;
+    }
+    if (state === 'paused') {
       state = 'playing';
       sfx.click();
+      return;
+    }
+    if (state === 'playing') {
+      // Remember the finger-to-ship offset so the ship never teleports.
+      pointer.active = true;
+      pointer.dx = player.x - p.x;
+      pointer.dy = player.y - p.y;
+      pointer.x = p.x + pointer.dx;
+      pointer.y = p.y + pointer.dy;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // pointer capture is best-effort
+      }
+      e.preventDefault();
     }
   });
 
+  canvas.addEventListener('pointermove', (e) => {
+    if (!pointer.active) return;
+    const p = pointerPos(e);
+    pointer.x = p.x + pointer.dx;
+    pointer.y = p.y + pointer.dy;
+  });
+
+  function releasePointer() {
+    pointer.active = false;
+  }
+
+  canvas.addEventListener('pointerup', releasePointer);
+  canvas.addEventListener('pointercancel', releasePointer);
+  canvas.addEventListener('lostpointercapture', releasePointer);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   document.addEventListener('visibilitychange', () => {
@@ -127,17 +160,28 @@
       ay *= Math.SQRT1_2;
     }
 
-    player.vx += ax * ACCEL * dt;
-    player.vy += ay * ACCEL * dt;
+    if (pointer.active) {
+      // touch / mouse drag: the ship chases the pointer target
+      player.vx = (pointer.x - player.x) * 14;
+      player.vy = (pointer.y - player.y) * 14;
+      const chase = Math.hypot(player.vx, player.vy);
+      if (chase > 1300) {
+        player.vx = (player.vx / chase) * 1300;
+        player.vy = (player.vy / chase) * 1300;
+      }
+    } else {
+      player.vx += ax * ACCEL * dt;
+      player.vy += ay * ACCEL * dt;
 
-    const drag = Math.exp(-DRAG * dt);
-    player.vx *= drag;
-    player.vy *= drag;
+      const drag = Math.exp(-DRAG * dt);
+      player.vx *= drag;
+      player.vy *= drag;
 
-    const speed = Math.hypot(player.vx, player.vy);
-    if (speed > MAX_SPEED) {
-      player.vx = (player.vx / speed) * MAX_SPEED;
-      player.vy = (player.vy / speed) * MAX_SPEED;
+      const speed = Math.hypot(player.vx, player.vy);
+      if (speed > MAX_SPEED) {
+        player.vx = (player.vx / speed) * MAX_SPEED;
+        player.vy = (player.vy / speed) * MAX_SPEED;
+      }
     }
 
     player.x += player.vx * dt;
@@ -163,7 +207,7 @@
       player.vy = Math.min(0, player.vy);
     }
 
-    const active = ax !== 0 || ay !== 0;
+    const active = ax !== 0 || ay !== 0 || pointer.active;
     player.tilt += ((player.vx / MAX_SPEED) * 0.45 - player.tilt) * Math.min(1, dt * 12);
     player.thrust += ((active ? 1 : 0.15) - player.thrust) * Math.min(1, dt * 10);
   }
@@ -877,6 +921,7 @@
     player.vy = 0;
     player.tilt = 0;
     player.thrust = 0.15;
+    pointer.active = false;
 
     state = 'playing';
     sfx.start();
@@ -884,6 +929,7 @@
 
   function endGame() {
     state = 'gameover';
+    pointer.active = false;
     score = Math.floor(score);
     newBest = score > Math.floor(best);
     if (newBest) best = score;
@@ -903,6 +949,7 @@
     if (k === 'p' || k === 'escape') {
       if (state === 'playing') {
         state = 'paused';
+        pointer.active = false;
         sfx.click();
       } else if (state === 'paused') {
         state = 'playing';
@@ -1017,6 +1064,10 @@
       ctx.fillText('PRESS ENTER OR TAP TO LAUNCH', W / 2, H * 0.58);
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
+
+      ctx.font = `500 12px ${FONT}`;
+      ctx.fillStyle = 'rgba(232, 246, 255, 0.55)';
+      ctx.fillText('OR DRAG ON THE SCREEN TO FLY', W / 2, H * 0.58 + 68);
 
       ctx.font = `600 14px ${FONT}`;
       ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';

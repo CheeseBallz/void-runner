@@ -388,6 +388,14 @@
       ctx.fillText('SHIELD', W / 2, hudY);
     }
 
+    // mute indicator, bottom-right
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'bottom';
+    ctx.font = `600 10px ${FONT}`;
+    ctx.fillStyle = audio.muted ? 'rgba(255, 45, 149, 0.85)' : 'rgba(91, 107, 134, 0.8)';
+    ctx.fillText(audio.muted ? 'SOUND OFF' : 'M · MUTE', W - 24, H - 18);
+
     ctx.restore();
   }
 
@@ -777,6 +785,7 @@
   function toggleMute() {
     audio.muted = !audio.muted;
     toast(audio.muted ? 'SOUND OFF' : 'SOUND ON');
+    saveStats();
   }
 
   // transient message shown at the top of the screen
@@ -802,6 +811,39 @@
     flash = Math.max(0, flash - dt * 2.4);
     toastTimer = Math.max(0, toastTimer - dt);
   }
+
+  // ---------- Persistence (localStorage) ----------
+  const STORE_KEY = 'voidrunner.v1';
+  let runs = 0;
+
+  function loadStats() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      best = Number(data.best) || 0;
+      runs = Number(data.runs) || 0;
+      totalOrbs = Number(data.orbs) || 0;
+      audio.muted = Boolean(data.muted);
+    } catch {
+      // storage unavailable (private mode, disabled cookies) — play on
+    }
+  }
+
+  function saveStats() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        best: Math.floor(best),
+        runs,
+        orbs: totalOrbs,
+        muted: audio.muted,
+      }));
+    } catch {
+      // ignore write failures
+    }
+  }
+
+  loadStats();
 
   // ---------- State machine: menu / playing / paused / gameover ----------
   let state = 'menu';
@@ -845,6 +887,8 @@
     score = Math.floor(score);
     newBest = score > Math.floor(best);
     if (newBest) best = score;
+    runs++;
+    saveStats();
 
     spawnBurst(player.x, player.y, 'rgba(255, 90, 120, 0.95)', 60, 420, 1.1, 4);
     spawnBurst(player.x, player.y, 'rgba(255, 200, 120, 0.9)', 24, 260, 0.8, 3);
@@ -976,7 +1020,11 @@
 
       ctx.font = `600 14px ${FONT}`;
       ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
-      ctx.fillText(`BEST ${String(Math.floor(best)).padStart(6, '0')}`, W / 2, H * 0.58 + 44);
+      ctx.fillText(
+        `BEST ${String(Math.floor(best)).padStart(6, '0')}   ·   RUNS ${runs}   ·   ORBS ${totalOrbs}`,
+        W / 2,
+        H * 0.58 + 44
+      );
 
       ctx.font = `500 12px ${FONT}`;
       ctx.fillStyle = 'rgba(91, 107, 134, 0.95)';
@@ -1004,12 +1052,16 @@
       ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
       ctx.fillText(`BEST ${String(Math.floor(best)).padStart(6, '0')}`, W / 2, H * 0.28 + 158);
 
+      ctx.font = `600 11px ${FONT}`;
+      ctx.fillStyle = 'rgba(91, 107, 134, 0.95)';
+      ctx.fillText(`ORBS ${runOrbs}   ·   RUNS ${runs}`, W / 2, H * 0.28 + 184);
+
       if (newBest) {
         ctx.font = `800 14px ${FONT}`;
         ctx.fillStyle = '#ffd166';
         ctx.shadowColor = 'rgba(255, 209, 102, 0.9)';
         ctx.shadowBlur = 14;
-        ctx.fillText('★ NEW BEST ★', W / 2, H * 0.28 + 188);
+        ctx.fillText('★ NEW BEST ★', W / 2, H * 0.28 + 212);
         ctx.shadowBlur = 0;
       }
 

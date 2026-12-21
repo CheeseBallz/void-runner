@@ -192,7 +192,7 @@
       x: r + Math.random() * (W - r * 2),
       y: -r - 10,
       r,
-      vy: 95 + Math.random() * 90,
+      vy: 95 + Math.random() * 90 + difficulty * 170,
       vx: (Math.random() - 0.5) * 30,
       rot: Math.random() * Math.PI * 2,
       vr: (Math.random() - 0.5) * 1.8,
@@ -204,7 +204,7 @@
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
       spawnAsteroid();
-      spawnTimer = 0.9 + Math.random() * 0.9;
+      spawnTimer = Math.max(0.32, 0.95 - difficulty * 0.5) + Math.random() * 0.7;
     }
 
     for (let i = asteroids.length - 1; i >= 0; i--) {
@@ -222,6 +222,7 @@
       const dy = a.y - player.y;
       if (Math.hypot(dx, dy) < a.r * 0.82 + player.r) {
         running = false;
+        best = Math.max(best, Math.floor(score));
       }
     }
   }
@@ -248,8 +249,48 @@
     }
   }
 
+  // ---------- Score & difficulty ----------
+  let score = 0;
+  let best = 0;
+  let elapsed = 0;
+  let difficulty = 0;
+
+  function updateDifficulty(dt) {
+    elapsed += dt;
+    difficulty = Math.min(1, elapsed / 80);
+  }
+
+  function updateScore(dt) {
+    score += (16 + difficulty * 10) * dt;
+  }
+
+  function drawHud() {
+    ctx.save();
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+
+    ctx.font = `700 24px ${FONT}`;
+    ctx.fillStyle = '#e8f6ff';
+    ctx.shadowColor = 'rgba(0, 240, 255, 0.8)';
+    ctx.shadowBlur = 10;
+    ctx.fillText(String(Math.floor(score)).padStart(6, '0'), 24, 18);
+
+    ctx.font = `600 11px ${FONT}`;
+    ctx.fillStyle = 'rgba(91, 107, 134, 0.9)';
+    ctx.shadowBlur = 0;
+    ctx.fillText('SCORE', 24, 48);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(232, 246, 255, 0.7)';
+    ctx.fillText(`BEST ${String(Math.floor(best)).padStart(6, '0')}`, W - 24, 22);
+
+    ctx.restore();
+  }
+
   function update(dt) {
     if (!running) return;
+    updateDifficulty(dt);
+    updateScore(dt);
     updatePlayer(dt);
     updateAsteroids(dt);
   }
@@ -260,6 +301,7 @@
 
     drawAsteroids();
     drawPlayer();
+    drawHud();
 
     if (!running) {
       ctx.save();
